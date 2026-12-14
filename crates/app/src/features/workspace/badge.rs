@@ -153,6 +153,9 @@ impl Workspace {
         let cell = |id: ElementId, selected: bool, tip: SharedString| {
             div()
                 .id(id)
+                .role(Role::ListBoxOption)
+                .aria_label(tip.clone())
+                .aria_selected(selected)
                 .size(rems(CELL / 16.))
                 .flex_none()
                 .flex()
@@ -198,7 +201,8 @@ impl Workspace {
                         ui::muted()
                     })
                     .child(initials(&mark.name, 2)),
-            ),
+            )
+            .test_support(),
         );
         for (i, icon) in BadgeIcon::ALL.into_iter().enumerate() {
             let selected = badge.icon == Some(icon);
@@ -219,12 +223,16 @@ impl Workspace {
                     hue
                 } else {
                     ui::muted()
-                })),
+                }))
+                .test_support(),
             );
         }
         let swatch = |id: ElementId, color: Hsla, selected: bool, tip: SharedString| {
             div()
                 .id(id)
+                .role(Role::ListBoxOption)
+                .aria_label(tip.clone())
+                .aria_selected(selected)
                 .p(px(2.))
                 .rounded_full()
                 .border_2()
@@ -260,7 +268,8 @@ impl Workspace {
                     },
                     cx,
                 )
-            })),
+            }))
+            .test_support(),
         );
         for (i, color) in BadgeColor::ALL.into_iter().enumerate() {
             colors = colors.child(
@@ -276,7 +285,8 @@ impl Workspace {
                         ..badge
                     };
                     this.set_space_badge(index, badge, cx)
-                })),
+                }))
+                .test_support(),
             );
         }
         let island = ui::island(cx)
