@@ -230,7 +230,13 @@ printf 'windows\nfind role:textinput\nwait 3000\nscreenshot /tmp/shot.png\n' \
 
 Each command is one line and gets one line of JSON back. Commands start before the first screen paints: `wait <ms>` before a `screenshot`, or a capture can come back `ok` with only the backdrop in it. With `GPUI_KIT_DRIVER=socket:<path>` the app keeps running and listens on a Unix socket instead. `GPUI_KIT_DRIVER_SIZE=1200x800` fixes the window size, and `GPUI_KIT_DRIVER_FOREGROUND=1` lets the app come to the front. Screenshots need the offscreen renderer (Metal on macOS, WGPU on Linux), so Windows has none.
 
-`find`, `click` and `drag` take a selector over the accessibility data of elements the Kit observes (`id:`, `label:"Search tabs"`, `role:textinput`, plus `within=` and `nth=`). Few of the app's elements are observed yet (the Kit's inputs are), and a plain `div` with `on_click` never is: reach those by window coordinates (`click 120 48`, in logical pixels: half the screenshot's on a 2× display) and check the result with a screenshot. The same isolation rules apply: drive a sandbox app (temporary `HOME` or `GENTLE_SHELL_GPUI_DATA_DIR`), never the user's.
+`find`, `click` and `drag` take a selector over the accessibility data of elements the Kit observes: `id:` (the element id, as `id:open-palette`), `label:"Open agent"`, `role:button`, plus `within=` and `nth=`. Roles are lowercase: `button`, `tab`, `textinput`, `multilinetextinput`, `listboxoption`. Every `ActionButton`, the kit's inputs, the title bar, both sidebars and their rows, the right rail, tabs, the composer, the command palette and Configuration's navigation can be found. A control not covered yet is reached by window coordinates (`click 120 48`, in logical pixels: half the screenshot's on a 2× display); check the result with a screenshot. New controls follow the [accessibility rule](design-system.md#accessibility). The same isolation rules apply: drive a sandbox app (temporary `HOME` or `GENTLE_SHELL_GPUI_DATA_DIR`), never the user's.
+
+```bash
+printf '%s\n' 'click label:"Skip for now"' 'wait 9000' 'click label:"Open agent"' \
+  'click label:Configuration' 'find role:tab within=settings-navigation' 'screenshot /tmp/settings.png' \
+  | HOME="$(mktemp -d)" GPUI_KIT_DRIVER=stdin ./target/debug/gentle-shell-gpui "$(mktemp -d)"
+```
 
 ## Before committing
 
