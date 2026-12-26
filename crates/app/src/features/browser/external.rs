@@ -21,24 +21,35 @@ impl Global for External {}
 #[cfg(target_os = "linux")]
 const DISABLE_DMABUF_KEY: &str = "browserDisableDmabuf";
 
+// Keep the stored opt-out key so existing settings retain their meaning.
 #[cfg(target_os = "linux")]
-fn read_disable_dmabuf(path: &std::path::Path) -> bool {
-    crate::shared::themes::read_key(path, DISABLE_DMABUF_KEY)
-        .is_some_and(|value| value.as_bool() == Some(true))
+fn read_dmabuf_enabled(path: &std::path::Path) -> bool {
+    crate::shared::themes::read_key(path, DISABLE_DMABUF_KEY).and_then(|value| value.as_bool())
+        != Some(true)
+}
+
+#[cfg(target_os = "linux")]
+fn write_dmabuf_enabled(path: &std::path::Path, enabled: bool) -> std::io::Result<()> {
+    crate::shared::themes::write_key(path, DISABLE_DMABUF_KEY, (!enabled).into())
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn dmabuf_enabled() -> bool {
+    crate::shared::themes::store_path().is_none_or(|path| read_dmabuf_enabled(&path))
 }
 
 #[cfg(target_os = "linux")]
 pub(crate) fn disable_dmabuf() -> bool {
-    crate::shared::themes::store_path().is_some_and(|path| read_disable_dmabuf(&path))
+    !dmabuf_enabled()
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) fn set_disable_dmabuf(enabled: bool) {
-    save(
-        DISABLE_DMABUF_KEY,
-        enabled.into(),
-        "browser DMA-BUF compatibility",
-    );
+pub(crate) fn set_dmabuf_enabled(enabled: bool) {
+    if let Some(path) = crate::shared::themes::store_path()
+        && let Err(err) = write_dmabuf_enabled(&path, enabled)
+    {
+        eprintln!("gentle-shell-gpui: could not save the DMA-BUF setting: {err}");
+    }
 }
 
 fn read(key: &str) -> Option<serde_json::Value> {
@@ -108,15 +119,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dmabuf_compatibility_is_opt_in_and_persists_both_values() {
+    fn dmabuf_defaults_to_enabled_and_preserves_saved_opt_outs() {
         let dir = crate::TestDir::new();
         let path = dir.0.join("settings.json");
-        assert!(!read_disable_dmabuf(&path));
+        assert!(read_dmabuf_enabled(&path));
 
         crate::shared::themes::write_key(&path, PAGES_KEY, AgentPages::Browser.to_json()).unwrap();
+        crate::shared::themes::write_key(&path, DISABLE_DMABUF_KEY, true.into()).unwrap();
+        assert!(!read_dmabuf_enabled(&path));
+
         for enabled in [true, false] {
-            crate::shared::themes::write_key(&path, DISABLE_DMABUF_KEY, enabled.into()).unwrap();
-            assert_eq!(read_disable_dmabuf(&path), enabled);
+            write_dmabuf_enabled(&path, enabled).unwrap();
+            assert_eq!(read_dmabuf_enabled(&path), enabled);
             let pages = crate::shared::themes::read_key(&path, PAGES_KEY);
             assert_eq!(
                 AgentPages::from_setting(pages.as_ref()),

@@ -76,13 +76,13 @@ Practical consequence: with your installed app open, `cargo run` **does not open
 
 ### Linux embedded browser compatibility
 
-If the embedded browser or device view is black or does not display correctly, try
-**Configuration → Devices → Browser → Disable DMA-BUF in the embedded browser**.
-It is off by default. Fully quit and reopen the desktop app after changing it.
-When enabled, the app sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` before WebKitGTK
-starts, unless that variable is already set in the launch environment. Child
-processes inherit it. Turning the setting off restores the default renderer on
-the next launch when no external override is set.
+**Use DMA-BUF** is on by default in **Configuration → Devices → Browser**.
+Turn it off if the embedded browser or device view is black or does not display
+correctly. Fully quit and reopen the desktop app after changing it.
+When the setting is off, the app sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` before
+WebKitGTK starts, unless that variable is already set in the launch environment.
+Child processes inherit it. Turning the setting on restores the default renderer
+on the next launch when no external override is set.
 
 ### Data dir
 
