@@ -18,6 +18,40 @@ struct External {
 
 impl Global for External {}
 
+#[cfg(target_os = "linux")]
+const DISABLE_DMABUF_KEY: &str = "browserDisableDmabuf";
+
+// Keep the stored opt-out key so existing settings retain their meaning.
+#[cfg(target_os = "linux")]
+fn read_dmabuf_enabled(path: &std::path::Path) -> bool {
+    crate::shared::themes::read_key(path, DISABLE_DMABUF_KEY).and_then(|value| value.as_bool())
+        != Some(true)
+}
+
+#[cfg(target_os = "linux")]
+fn write_dmabuf_enabled(path: &std::path::Path, enabled: bool) -> std::io::Result<()> {
+    crate::shared::themes::write_key(path, DISABLE_DMABUF_KEY, (!enabled).into())
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn dmabuf_enabled() -> bool {
+    crate::shared::themes::store_path().is_none_or(|path| read_dmabuf_enabled(&path))
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn disable_dmabuf() -> bool {
+    !dmabuf_enabled()
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn set_dmabuf_enabled(enabled: bool) {
+    if let Some(path) = crate::shared::themes::store_path()
+        && let Err(err) = write_dmabuf_enabled(&path, enabled)
+    {
+        eprintln!("gentle-shell-gpui: could not save the DMA-BUF setting: {err}");
+    }
+}
+
 fn read(key: &str) -> Option<serde_json::Value> {
     let path = crate::shared::themes::store_path()?;
     crate::shared::themes::read_key(&path, key)
@@ -78,6 +112,32 @@ pub fn set_browser(browser: Option<&'static WebBrowser>, cx: &mut App) {
         web_browsers::choice_json(browser),
         "the browser",
     );
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dmabuf_defaults_to_enabled_and_preserves_saved_opt_outs() {
+        let dir = crate::TestDir::new();
+        let path = dir.0.join("settings.json");
+        assert!(read_dmabuf_enabled(&path));
+
+        crate::shared::themes::write_key(&path, PAGES_KEY, AgentPages::Browser.to_json()).unwrap();
+        crate::shared::themes::write_key(&path, DISABLE_DMABUF_KEY, true.into()).unwrap();
+        assert!(!read_dmabuf_enabled(&path));
+
+        for enabled in [true, false] {
+            write_dmabuf_enabled(&path, enabled).unwrap();
+            assert_eq!(read_dmabuf_enabled(&path), enabled);
+            let pages = crate::shared::themes::read_key(&path, PAGES_KEY);
+            assert_eq!(
+                AgentPages::from_setting(pages.as_ref()),
+                AgentPages::Browser
+            );
+        }
+    }
 }
 
 /// Open `url` outside the app, in the chosen browser while agents' pages go

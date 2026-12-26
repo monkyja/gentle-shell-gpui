@@ -74,6 +74,16 @@ cargo build --profile dist -p gentle-shell-gpui   # as in a release
 
 Practical consequence: with your installed app open, `cargo run` **does not open a new window**; it sends the folder and prompt to the app that is already running. To run a development build at the same time, change the data dir (see [Isolated testing](#isolated-testing)).
 
+### Linux embedded browser compatibility
+
+**Use DMA-BUF** is on by default in **Configuration → Devices → Browser**.
+Turn it off if the embedded browser or device view is black or does not display
+correctly. Fully quit and reopen the desktop app after changing it.
+When the setting is off, the app sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` before
+WebKitGTK starts, unless that variable is already set in the launch environment.
+Child processes inherit it. Turning the setting on restores the default renderer
+on the next launch when no external override is set.
+
 ### Data dir
 
 Everything the app stores lives under `dirs::data_dir()/gentle-shell-gpui/`, or under `GENTLE_SHELL_GPUI_DATA_DIR` when it is set (`shared/data_dir.rs`, see [Isolated testing](#isolated-testing)):

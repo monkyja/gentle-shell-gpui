@@ -41,6 +41,14 @@ fn main() {
     // First, while this is the only thread: it may set `XAUTHORITY`.
     #[cfg(target_os = "linux")]
     platform::display::ensure_x11_authority();
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none()
+        && features::browser::external::disable_dmabuf()
+    {
+        // SAFETY: this runs before crash diagnostics, instance handling and
+        // GPUI start any threads. WebKitGTK reads the value later at startup.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     // Before anything can panic: a crash leaves its trace in `crash.log`,
     // marked when it is one of the commands dispatched below, not the app.
     let first = std::env::args().nth(1);

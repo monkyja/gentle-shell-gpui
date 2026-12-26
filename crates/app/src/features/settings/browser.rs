@@ -69,6 +69,19 @@ impl SettingsView {
                 }),
             ),
         ));
+        #[cfg(target_os = "linux")]
+        let section = section.child(setting(
+            language::text(cx, "settings.devices.browser.use_dmabuf"),
+            Some(language::text(cx, "settings.devices.browser.use_dmabuf_hint").into()),
+            super::layout::switch(
+                "browser-use-dmabuf",
+                external::dmabuf_enabled(),
+                cx.listener(|_, enabled: &bool, _, cx| {
+                    external::set_dmabuf_enabled(*enabled);
+                    cx.notify();
+                }),
+            ),
+        ));
         if pages != AgentPages::Browser {
             return section.child(div().pt_2().child(note(
                 Tone::Info,
