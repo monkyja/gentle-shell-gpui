@@ -18,6 +18,29 @@ struct External {
 
 impl Global for External {}
 
+#[cfg(target_os = "linux")]
+const DISABLE_DMABUF_KEY: &str = "browserDisableDmabuf";
+
+#[cfg(target_os = "linux")]
+fn read_disable_dmabuf(path: &std::path::Path) -> bool {
+    crate::shared::themes::read_key(path, DISABLE_DMABUF_KEY)
+        .is_some_and(|value| value.as_bool() == Some(true))
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn disable_dmabuf() -> bool {
+    crate::shared::themes::store_path().is_some_and(|path| read_disable_dmabuf(&path))
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn set_disable_dmabuf(enabled: bool) {
+    save(
+        DISABLE_DMABUF_KEY,
+        enabled.into(),
+        "browser DMA-BUF compatibility",
+    );
+}
+
 fn read(key: &str) -> Option<serde_json::Value> {
     let path = crate::shared::themes::store_path()?;
     crate::shared::themes::read_key(&path, key)
@@ -78,6 +101,29 @@ pub fn set_browser(browser: Option<&'static WebBrowser>, cx: &mut App) {
         web_browsers::choice_json(browser),
         "the browser",
     );
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dmabuf_compatibility_is_opt_in_and_persists_both_values() {
+        let dir = crate::TestDir::new();
+        let path = dir.0.join("settings.json");
+        assert!(!read_disable_dmabuf(&path));
+
+        crate::shared::themes::write_key(&path, PAGES_KEY, AgentPages::Browser.to_json()).unwrap();
+        for enabled in [true, false] {
+            crate::shared::themes::write_key(&path, DISABLE_DMABUF_KEY, enabled.into()).unwrap();
+            assert_eq!(read_disable_dmabuf(&path), enabled);
+            let pages = crate::shared::themes::read_key(&path, PAGES_KEY);
+            assert_eq!(
+                AgentPages::from_setting(pages.as_ref()),
+                AgentPages::Browser
+            );
+        }
+    }
 }
 
 /// Open `url` outside the app, in the chosen browser while agents' pages go
